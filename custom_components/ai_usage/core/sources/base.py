@@ -72,6 +72,11 @@ class CliSource(ABC):
                 if (text := getattr(err, name, ""))
             }
             return self._failed(now, Status.ERROR, message, {"output": output})
+        except OSError as err:
+            # E.g. a broken pipe because the CLI exited while being written to.
+            return self._failed(
+                now, Status.ERROR, f"Running {self.command} failed: {err!r}"
+            )
         except (ValueError, KeyError, TypeError) as err:
             _LOGGER.debug("Unexpected %s output", self.provider, exc_info=True)
             return self._failed(

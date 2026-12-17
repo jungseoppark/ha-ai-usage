@@ -21,7 +21,7 @@ from custom_components.ai_usage.core.sources.gemini import (
     GeminiSource,
 )
 
-from .fake_cli import FakeRunner, fixture, fixture_json, ok
+from .fake_cli import FakeRunner, FakeSession, fixture, fixture_json, ok
 
 CLAUDE_AUTH = ("claude", *AUTH_STATUS)
 CLAUDE_USAGE_CMD = ("claude", *CLAUDE_USAGE)
@@ -407,6 +407,29 @@ async def test_codex_rate_limit_error() -> None:
     report = await CodexSource(FakeRunner(rpc=rpc)).collect()
     assert report.status is Status.ERROR
     assert report.error == "Codex: boom"
+
+
+@pytest.mark.parametrize("method", ["initialize", "account/read"])
+async def test_codex_account_error(method: str) -> None:
+    """An error before the limits are read is reported, not raised."""
+    rpc = fixture_json("codex_chatgpt.json")
+    rpc[method] = {"__error__": {"code": -32603, "message": "boom"}}
+    report = await CodexSource(FakeRunner(rpc=rpc)).collect()
+    assert report.status is Status.ERROR
+    assert report.error == "Codex: boom"
+
+
+async def test_codex_broken_pipe(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The CLI exiting while it's written to is reported, not raised."""
+
+    async def send(self: FakeSession, line: str) -> None:
+        raise BrokenPipeError("gone")
+
+    monkeypatch.setattr(FakeSession, "send", send)
+    rpc = fixture_json("codex_chatgpt.json")
+    report = await CodexSource(FakeRunner(rpc=rpc)).collect()
+    assert report.status is Status.ERROR
+    assert "Running codex failed" in (report.error or "")
 
 
 async def test_codex_exits_early() -> None:

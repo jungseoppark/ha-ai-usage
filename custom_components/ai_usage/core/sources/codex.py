@@ -49,10 +49,10 @@ class CodexSource(CliSource):
             self.runner.session((self.command, *APP_SERVER)) as session,
         ):
             rpc = _Rpc(session)
-            init = await rpc.call("initialize", {"clientInfo": CLIENT_INFO})
-            await rpc.notify("initialized")
-            account = parse_account(await rpc.call("account/read", {}))
             try:
+                init = await rpc.call("initialize", {"clientInfo": CLIENT_INFO})
+                await rpc.notify("initialized")
+                account = parse_account(await rpc.call("account/read", {}))
                 limits = await rpc.call("account/rateLimits/read")
             except RpcError as err:
                 raise SourceError(Status.ERROR, f"Codex: {err}") from err
